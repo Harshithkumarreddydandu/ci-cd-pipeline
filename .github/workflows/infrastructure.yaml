@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: hashicorp/setup-terraform@v3
       with: {terraform_version: '1.14.3'}
     - run: terraform fmt -check -recursive infra
@@ -51,7 +51,7 @@ jobs:
       STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       TARGET_ENVIRONMENT: ${{ inputs.environment }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: hashicorp/setup-terraform@v3
       with: {terraform_version: '1.14.3'}
     - uses: aws-actions/configure-aws-credentials@v4
@@ -89,7 +89,7 @@ jobs:
       STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       TARGET_ENVIRONMENT: ${{ inputs.environment }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: hashicorp/setup-terraform@v3
       with: {terraform_version: '1.14.3'}
     - uses: aws-actions/configure-aws-credentials@v4
