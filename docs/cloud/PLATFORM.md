@@ -56,7 +56,7 @@ Install Terraform 1.14.3 and run:
 make cloud-validate
 ```
 
-The native tests use `mock_provider` for AWS and TLS. They validate production/staging behavior and reject unsafe inputs without creating cloud resources. Provider validation and mocks do not prove an AWS deployment, service quota or regional version availability. Provider lock files are committed; update deliberately.
+The native tests use `mock_provider` for AWS and TLS. They validate production/staging behavior and reject unsafe inputs without creating cloud resources. Provider validation and mocks do not prove an AWS deployment, service quota or regional version availability. Provider lock files use the Terraform registry and are committed. Local validation and CI use `-lockfile=readonly` so dependency changes fail instead of silently rewriting the locks. To update providers deliberately, run `terraform -chdir=infra/terraform init -backend=false -upgrade` and `terraform -chdir=infra/bootstrap init -backend=false -upgrade`, review both lock-file diffs, and rerun `make cloud-validate`. Use Terraform for this workflow; OpenTofu uses different provider registry addresses.
 
 ## 3. Bootstrap state storage
 

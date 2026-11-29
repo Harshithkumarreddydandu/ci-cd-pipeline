@@ -1,5 +1,5 @@
 PYTHON ?= python3
-.PHONY: setup test unit validate up down monitoring smoke resilience cluster render scan
+.PHONY: setup test unit validate up down monitoring smoke resilience cluster render scan cloud-validate restore-drill events-smoke events-chaos
 setup:
 	$(PYTHON) scripts/setup_env.py
 test:
@@ -35,10 +35,10 @@ scan:
 TF ?= terraform
 cloud-validate:
 	$(TF) fmt -check -recursive infra
-	$(TF) -chdir=infra/terraform init -backend=false -input=false
+	$(TF) -chdir=infra/terraform init -backend=false -input=false -lockfile=readonly
 	$(TF) -chdir=infra/terraform validate
 	$(TF) -chdir=infra/terraform test -no-color
-	$(TF) -chdir=infra/bootstrap init -backend=false -input=false
+	$(TF) -chdir=infra/bootstrap init -backend=false -input=false -lockfile=readonly
 	$(TF) -chdir=infra/bootstrap validate
 restore-drill:
 	$(PYTHON) scripts/backup_restore.py

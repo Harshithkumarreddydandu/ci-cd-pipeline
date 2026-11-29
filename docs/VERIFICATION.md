@@ -4,7 +4,7 @@ Current results were measured locally on Docker Desktop and an isolated kind clu
 
 | Check | Result |
 |---|---|
-| Full PostgreSQL/SQS-protocol test suite | **54 tests passed**, none skipped |
+| Full PostgreSQL/SQS-protocol test suite | **57 tests passed**, none skipped |
 | Application coverage | **90%**, required floor 80% |
 | Messaging and worker module statement coverage | 100% in the measured suite |
 | Order-store statement coverage | 97% |
@@ -34,6 +34,10 @@ Current results were measured locally on Docker Desktop and an isolated kind clu
 | Restored behavior | A new insert into the restored database successfully fired the restored outbox trigger |
 | Existing context | Remained `kind-cloud-edge`; lab used its own `/tmp/orbit-lab-kubeconfig` |
 | Database resilience drill | Gateway stayed live during PostgreSQL stop; Orders returned 503; recreation and Orders restart retained the original order and idempotency key |
+
+## GitHub readiness follow-up — 2026-11-29
+
+The full suite was rerun after adding a regression test that rejects duplicate service entries without modifying the GitOps manifest: 57 tests passed, none skipped, with 90% application coverage. YAML validation, all three Kustomize overlays and shell syntax checks also passed. Additional CLI regression tests verify that invalid release options and mixed-commit artifacts are rejected before modifying the deployment manifest. A CI-style digest update also produced a matching release record successfully. Provider locks were regenerated for the Terraform registry to match CI; local and CI initialization now use read-only lock files.
 
 ## Reproduce
 

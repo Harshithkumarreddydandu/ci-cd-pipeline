@@ -17,7 +17,7 @@ def update(path, repository, tag=None, digests=None):
     elif not tag or not re.fullmatch(r'[0-9a-f]{40}', tag):
         raise ValueError('Image version must be a full Git commit SHA')
     config = yaml.safe_load(path.read_text())
-    if {image['name'] for image in config['images']} != {'orbit-' + s for s in SERVICES}:
+    if len(config['images']) != len(SERVICES) or {image['name'] for image in config['images']} != {'orbit-' + s for s in SERVICES}:
         raise ValueError('Manifest must contain exactly the supported service images')
     for image in config['images']:
         service = image['name'].removeprefix('orbit-')
@@ -36,19 +36,26 @@ def update(path, repository, tag=None, digests=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--repository', required=True)
-    parser.add_argument('--tag')
-    parser.add_argument('--digest-directory', type=Path)
+    versions = parser.add_mutually_exclusive_group(required=True)
+    versions.add_argument('--tag')
+    versions.add_argument('--digest-directory', type=Path)
     parser.add_argument('--source-commit')
     parser.add_argument('--release-record', type=Path)
     parser.add_argument('--manifest', type=Path, default=Path('deploy/overlays/production/kustomization.yaml'))
     args = parser.parse_args()
+    if args.release_record and not args.digest_directory:
+        parser.error('--release-record requires --digest-directory')
+    if args.source_commit and not re.fullmatch(r'[0-9a-f]{40}', args.source_commit):
+        parser.error('--source-commit must be a full Git commit SHA')
+    if args.release_record and not args.source_commit:
+        parser.error('--release-record requires --source-commit')
     digests = None
     if args.digest_directory:
         records = [json.loads(p.read_text()) for p in args.digest_directory.glob('image-*.json')]
         if len(records) != len(SERVICES) or len({r['service'] for r in records}) != len(SERVICES):
             parser.error('Expected one digest record per service')
         digests = {r['service']: r['digest'] for r in records}
-        if args.release_record and (not args.source_commit or not re.fullmatch(r'[0-9a-f]{40}', args.source_commit) or any(r.get('source_commit') != args.source_commit for r in records)):
+        if args.source_commit and any(r.get('source_commit') != args.source_commit for r in records):
             parser.error('Every image record must match the source commit')
     update(args.manifest, args.repository, args.tag, digests)
 
