@@ -50,7 +50,7 @@ jobs:
         docker logs orbit-ci-queue > artifacts/broker.log 2>&1 || true
     - name: Save failure diagnostics
       if: failure()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: test-failure-diagnostics
         path: |
@@ -67,7 +67,7 @@ jobs:
         kubectl kustomize deploy/overlays/staging > /tmp/staging.yaml
         kubectl kustomize deploy/overlays/production > /tmp/production.yaml
     - name: Save test coverage
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: application-coverage
         path: coverage.xml
@@ -139,7 +139,7 @@ jobs:
         IMAGE: ${{ steps.image.outputs.name }}:${{ github.sha }}
         SERVICE: ${{ matrix.service }}
       run: python scripts/scan_image.py "$IMAGE" --service "$SERVICE"
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: always()
       with:
         name: security-${{ matrix.service }}
@@ -170,7 +170,7 @@ jobs:
         subject-name: ${{ steps.image.outputs.name }}
         subject-digest: ${{ steps.record.outputs.digest }}
         push-to-registry: true
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       if: github.event_name != 'pull_request'
       with:
         name: image-${{ matrix.service }}

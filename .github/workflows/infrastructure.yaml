@@ -68,7 +68,7 @@ jobs:
     - run: terraform -chdir=infra/terraform plan -input=false -out=reviewed.tfplan
     - name: Save reviewable plan
       run: terraform -chdir=infra/terraform show -no-color reviewed.tfplan > infra/terraform/reviewed-plan.txt
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: infrastructure-plan
         retention-days: 1
