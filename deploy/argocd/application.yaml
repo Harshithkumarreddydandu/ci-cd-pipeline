@@ -1,0 +1,55 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orbit-production
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: orbit
+  source:
+    repoURL: https://github.com/REPLACE_OWNER/REPLACE_REPO.git
+    targetRevision: main
+    path: deploy/overlays/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orbit
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
+    - RespectIgnoreDifferences=true
+  ignoreDifferences:
+  - group: ''
+    kind: Service
+    name: gateway
+    jsonPointers:
+    - /spec/selector/rollouts-pod-template-hash
+  - group: ''
+    kind: Service
+    name: gateway-canary
+    jsonPointers:
+    - /spec/selector/rollouts-pod-template-hash
+  - group: networking.k8s.io
+    kind: Ingress
+    name: gateway
+    jqPathExpressions:
+    - .metadata.annotations."alb.ingress.kubernetes.io/actions.gateway-root"
+    - .metadata.annotations."rollouts.argoproj.io/managed-alb-actions"
+  - group: argoproj.io
+    kind: Rollout
+    name: gateway
+    jsonPointers:
+    - /spec/replicas
+  - group: apps
+    kind: Deployment
+    name: catalog
+    jsonPointers:
+    - /spec/replicas
+  - group: apps
+    kind: Deployment
+    name: orders
+    jsonPointers:
+    - /spec/replicas

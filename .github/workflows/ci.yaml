@@ -1,0 +1,171 @@
+name: Test, scan, publish, propose deployment
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['deploy/**', 'infra/**', 'docs/**', '**.md']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: orbit
+          POSTGRES_DB: orbit_test
+          POSTGRES_PASSWORD: test-only-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U orbit -d orbit_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://orbit:test-only-password@localhost:5432/orbit_test
+      TEST_SQS_ENDPOINT: http://127.0.0.1:9324
+    steps:
+    - uses: actions/checkout@v4
+      with: {fetch-depth: 0}
+    - uses: actions/setup-python@v5
+      with: {python-version: '3.12', cache: pip}
+    - run: pip install -r requirements-dev.txt
+    - name: Start SQS-compatible test broker
+      run: |
+        docker build -f messaging/Dockerfile -t orbit-queue:local .
+        docker run -d --name orbit-ci-queue -p 127.0.0.1:9324:9324 orbit-queue:local
+        python scripts/wait_queue.py
+    - run: python -m coverage run --source=app -m unittest discover -s tests -v
+    - run: python -m coverage report --fail-under=80
+    - run: python -m coverage xml
+    - name: Remove temporary broker
+      if: always()
+      run: docker rm -f orbit-ci-queue
+    - run: python scripts/validate.py
+    - run: |
+        kubectl kustomize deploy/overlays/local > /tmp/local.yaml
+        kubectl kustomize deploy/overlays/staging > /tmp/staging.yaml
+        kubectl kustomize deploy/overlays/production > /tmp/production.yaml
+    - name: SonarQube scan and required quality gate
+      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+      run: |
+        if [ -z "$SONAR_TOKEN" ] || [ -z "$SONAR_HOST_URL" ]; then
+          echo "Configure SONAR_TOKEN and SONAR_HOST_URL before publishing"
+          exit 1
+        fi
+    - uses: SonarSource/sonarqube-scan-action@v6
+      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+      with:
+        args: -Dsonar.qualitygate.wait=true
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      matrix: {service: [gateway, catalog, orders, worker]}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: docker/setup-buildx-action@v3
+    - name: Image name
+      id: image
+      env: {REPOSITORY: '${{ github.repository }}'}
+      run: echo "name=ghcr.io/${REPOSITORY,,}-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+    - uses: docker/build-push-action@v6
+      with:
+        context: .
+        load: true
+        tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
+        build-args: |
+          SERVICE_NAME=${{ matrix.service }}
+          APP_VERSION=${{ github.sha }}
+        cache-from: type=gha,scope=${{ matrix.service }}
+        cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+    - name: Trivy security gate and CycloneDX SBOM
+      env:
+        IMAGE: ${{ steps.image.outputs.name }}:${{ github.sha }}
+        SERVICE: ${{ matrix.service }}
+      run: python scripts/scan_image.py "$IMAGE" --service "$SERVICE"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: security-${{ matrix.service }}
+        path: |
+          artifacts/sbom-${{ matrix.service }}.json
+          artifacts/trivy-${{ matrix.service }}.json
+    - uses: docker/login-action@v3
+      if: github.event_name != 'pull_request'
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    - name: Publish scanned image
+      if: github.event_name != 'pull_request'
+      env: {IMAGE: '${{ steps.image.outputs.name }}:${{ github.sha }}'}
+      run: docker push "$IMAGE"
+    - name: Record published digest
+      if: github.event_name != 'pull_request'
+      id: record
+      env:
+        IMAGE: ${{ steps.image.outputs.name }}:${{ github.sha }}
+        SERVICE: ${{ matrix.service }}
+      run: python scripts/record_image.py
+    - name: Attest build provenance
+      if: github.event_name != 'pull_request'
+      uses: actions/attest-build-provenance@v2
+      with:
+        subject-name: ${{ steps.image.outputs.name }}
+        subject-digest: ${{ steps.record.outputs.digest }}
+        push-to-registry: true
+    - uses: actions/upload-artifact@v4
+      if: github.event_name != 'pull_request'
+      with:
+        name: image-${{ matrix.service }}
+        path: artifacts/image-${{ matrix.service }}.json
+  gitops:
+    if: github.event_name != 'pull_request'
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with: {python-version: '3.12'}
+    - run: pip install PyYAML==6.0.2
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: image-*
+        path: artifacts
+        merge-multiple: true
+    - name: Update desired images
+      env:
+        REPOSITORY: ${{ github.repository }}
+        SOURCE_COMMIT: ${{ github.sha }}
+      run: >-
+        python -m scripts.update_images --repository "${REPOSITORY,,}" --digest-directory artifacts
+        --manifest deploy/overlays/staging/kustomization.yaml
+        --source-commit "$SOURCE_COMMIT" --release-record deploy/releases/staging.json
+    - uses: peter-evans/create-pull-request@v7
+      with:
+        branch: gitops/staging
+        delete-branch: true
+        title: 'staging: release ${{ github.sha }}'
+        commit-message: 'deploy: promote scanned images ${{ github.sha }}'
+        body: 'All four service images passed PostgreSQL integration tests, SonarQube and Trivy. Exact image digests are recorded, with SBOMs and provenance attestations. Merge to deploy staging. Production promotion requires fresh live staging verification and a separate reviewed PR.'
+        add-paths: |
+          deploy/overlays/staging/kustomization.yaml
+          deploy/releases/staging.json

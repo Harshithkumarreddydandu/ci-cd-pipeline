@@ -1,0 +1,10 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect":"Allow","Action":["ec2:Describe*","eks:Describe*","eks:List*","rds:Describe*","rds:ListTagsForResource","iam:GetRole","iam:GetRolePolicy","iam:GetPolicy","iam:GetPolicyVersion","iam:GetOpenIDConnectProvider","iam:ListAttachedRolePolicies","iam:ListRolePolicies","iam:ListInstanceProfilesForRole","iam:ListOpenIDConnectProviders","kms:DescribeKey","kms:GetKeyPolicy","kms:GetKeyRotationStatus","kms:ListAliases","kms:ListResourceTags","logs:DescribeLogGroups","logs:ListTagsForResource","logs:ListTagsLogGroup","secretsmanager:DescribeSecret","secretsmanager:GetResourcePolicy","backup:Describe*","backup:Get*","backup:List*","autoscaling:Describe*","sns:GetTopicAttributes","sns:ListTagsForResource","sqs:GetQueueAttributes","sqs:GetQueueUrl","sqs:ListQueueTags"],"Resource":"*"},
+    {"Effect":"Deny","Action":["secretsmanager:GetSecretValue","kms:Decrypt"],"Resource":"*"},
+    {"Effect":"Allow","Action":["s3:GetBucketLocation","s3:ListBucket"],"Resource":"arn:aws:s3:::REPLACE_STATE_BUCKET"},
+    {"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3:::REPLACE_STATE_BUCKET/orbit/staging/*"},
+    {"Effect":"Allow","Action":["s3:PutObject","s3:DeleteObject"],"Resource":"arn:aws:s3:::REPLACE_STATE_BUCKET/orbit/staging/*.tflock"}
+  ]
+}

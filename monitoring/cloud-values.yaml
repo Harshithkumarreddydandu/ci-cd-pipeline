@@ -1,0 +1,24 @@
+grafana:
+  persistence:
+    enabled: true
+    storageClassName: gp3-encrypted
+    size: 5Gi
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3-encrypted
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: {storage: 20Gi}
+alertmanager:
+  alertmanagerSpec:
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3-encrypted
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: {storage: 2Gi}

@@ -1,0 +1,13 @@
+output "cluster_name" { value = aws_eks_cluster.this.name }
+output "region" { value = var.region }
+output "namespace" { value = local.namespace }
+output "vpc_id" { value = aws_vpc.this.id }
+output "node_group_name" { value = aws_eks_node_group.this.node_group_name }
+output "database_host" { value = aws_db_instance.this.address }
+output "database_name" { value = aws_db_instance.this.db_name }
+output "database_master_secret_arn" { value = aws_db_instance.this.master_user_secret[0].secret_arn }
+output "application_secret_arn" { value = aws_secretsmanager_secret.application.arn }
+output "secret_reader_role_arn" { value = aws_iam_role.secrets.arn }
+output "backup_vault" { value = aws_backup_vault.database.name }
+output "cluster_endpoint" { value = aws_eks_cluster.this.endpoint }
+output "kubernetes_version" { value = var.kubernetes_version }

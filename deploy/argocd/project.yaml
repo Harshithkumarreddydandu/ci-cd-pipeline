@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: orbit
+  namespace: argocd
+spec:
+  description: Orbit application resources only
+  sourceRepos:
+  - https://github.com/REPLACE_OWNER/REPLACE_REPO.git
+  destinations:
+  - namespace: orbit
+    server: https://kubernetes.default.svc
+  - namespace: orbit-staging
+    server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+  namespaceResourceWhitelist:
+  - group: '*'
+    kind: '*'

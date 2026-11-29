@@ -1,0 +1,108 @@
+name: Cloud infrastructure validation and reviewed apply
+on:
+  pull_request:
+    paths: ['infra/**', '.github/workflows/infrastructure.yaml']
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
+      apply:
+        type: boolean
+        default: false
+        description: 'Request apply after plan and protected-environment review'
+permissions:
+  contents: read
+concurrency:
+  group: infrastructure-${{ inputs.environment || github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: hashicorp/setup-terraform@v3
+      with: {terraform_version: '1.14.3'}
+    - run: terraform fmt -check -recursive infra
+    - run: terraform -chdir=infra/terraform init -backend=false -input=false
+    - run: terraform -chdir=infra/terraform validate
+    - run: terraform -chdir=infra/terraform test -no-color
+    - run: terraform -chdir=infra/bootstrap init -backend=false -input=false
+    - run: terraform -chdir=infra/bootstrap validate
+  plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: terraform-plan-${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_VAR_region: ${{ vars.AWS_REGION }}
+      TF_VAR_environment: ${{ inputs.environment }}
+      TF_VAR_owner: ${{ github.repository_owner }}
+      TF_VAR_kubernetes_version: ${{ vars.EKS_VERSION }}
+      TF_VAR_administrator_role_arn: ${{ vars.PLATFORM_ADMIN_ROLE_ARN }}
+      STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: hashicorp/setup-terraform@v3
+      with: {terraform_version: '1.14.3'}
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+        aws-region: ${{ vars.AWS_REGION }}
+    - name: Initialize remote state
+      run: >-
+        terraform -chdir=infra/terraform init -input=false
+        -backend-config="bucket=$STATE_BUCKET"
+        -backend-config="key=orbit/$TARGET_ENVIRONMENT/terraform.tfstate"
+        -backend-config="region=$AWS_REGION"
+        -backend-config=encrypt=true -backend-config=use_lockfile=true
+    - run: terraform -chdir=infra/terraform plan -input=false -out=reviewed.tfplan
+    - name: Save reviewable plan
+      run: terraform -chdir=infra/terraform show -no-color reviewed.tfplan > infra/terraform/reviewed-plan.txt
+    - uses: actions/upload-artifact@v4
+      with:
+        name: infrastructure-plan
+        retention-days: 1
+        path: |
+          infra/terraform/reviewed.tfplan
+          infra/terraform/reviewed-plan.txt
+  apply:
+    if: inputs.apply && github.ref == 'refs/heads/main'
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: terraform-${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
+    steps:
+    - uses: actions/checkout@v4
+    - uses: hashicorp/setup-terraform@v3
+      with: {terraform_version: '1.14.3'}
+    - uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+        aws-region: ${{ vars.AWS_REGION }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: infrastructure-plan
+        path: infra/terraform
+    - name: Initialize the same backend
+      run: >-
+        terraform -chdir=infra/terraform init -input=false
+        -backend-config="bucket=$STATE_BUCKET"
+        -backend-config="key=orbit/$TARGET_ENVIRONMENT/terraform.tfstate"
+        -backend-config="region=$AWS_REGION"
+        -backend-config=encrypt=true -backend-config=use_lockfile=true
+    - name: Apply the reviewed saved plan
+      run: terraform -chdir=infra/terraform apply -input=false reviewed.tfplan

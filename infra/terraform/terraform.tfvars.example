@@ -1,0 +1,10 @@
+region                 = "ap-south-1"
+environment            = "staging"
+owner                  = "YOUR_NAME"
+kubernetes_version     = "1.36"
+administrator_role_arn = "arn:aws:iam::123456789012:role/PlatformAdministrator"
+# Default endpoint is private-only. Bootstrap from a VPC-connected workstation/runner.
+# Explicitly approved administrator public access can be enabled with a narrow CIDR:
+# public_endpoint_cidrs = ["203.0.113.10/32"]
+# Cost-saving staging choice with reduced egress availability:
+# nat_per_az = false

@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.coverage
+coverage.xml
+htmlcov/
+.env
+.terraform/
+*.tfstate*
+*.tfplan
+artifacts/
+.DS_Store
+*.tfvars
+backend.hcl
+reviewed-plan.txt
+terraform-output*.json
+backups/

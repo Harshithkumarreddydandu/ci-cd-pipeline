@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../../base
+- postgres.yaml
+- queue.yaml
+namespace: orbit
+patches:
+- target:
+    kind: Deployment
+    name: worker
+  patch: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: worker\nspec:\n\
+    \  template:\n    spec:\n      containers:\n      - env:\n        - name: SQS_ENDPOINT_URL\n\
+    \          value: http://queue:9324\n        name: worker\n"

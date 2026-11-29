@@ -1,0 +1,21 @@
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+prometheus:
+  prometheusSpec:
+    podMonitorNamespaceSelector: {}
+    podMonitorSelector:
+      matchLabels: {release: monitoring}
+    ruleNamespaceSelector: {}
+    ruleSelector:
+      matchLabels: {release: monitoring}
+alertmanager:
+  enabled: true
+# Add receiver credentials using a Kubernetes Secret and AlertmanagerConfig.
+# The default receiver does not send email/chat notifications.

@@ -1,0 +1,13 @@
+.git
+.venv
+__pycache__
+.coverage
+coverage.xml
+tests
+docs
+infra
+deploy
+.env
+.env.*
+artifacts
+backups

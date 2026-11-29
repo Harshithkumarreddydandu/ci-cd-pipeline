@@ -1,0 +1,43 @@
+name: Verify staging and propose production
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: production-promotion
+  cancel-in-progress: false
+jobs:
+  verify-and-propose:
+    runs-on: ${{ vars.STAGING_RUNNER_LABEL || 'ubuntu-latest' }}
+    environment: staging-verification
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+    - uses: actions/checkout@v4
+      with: {ref: main}
+    - uses: actions/setup-python@v5
+      with: {python-version: '3.12'}
+    - run: pip install PyYAML==6.0.2
+    - name: Verify staged release
+      env:
+        STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+      run: |
+        test -n "$STAGING_BASE_URL"
+        python -m scripts.verify_staging --url "$STAGING_BASE_URL"
+    - name: Promote the verified digest set
+      run: python -m scripts.promote --evidence artifacts/staging-verification.json
+    - uses: actions/upload-artifact@v4
+      with:
+        name: staging-verification
+        path: artifacts/staging-verification.json
+    - uses: peter-evans/create-pull-request@v7
+      with:
+        branch: gitops/production
+        delete-branch: true
+        title: 'production: promote verified staging release'
+        commit-message: 'production: promote exact verified staging digests'
+        body: 'Live staging version, checkout, replay, persistence and 100-request checks passed. This PR promotes the same immutable image digests without rebuilding. Review evidence before merging; Argo Rollouts applies independent production canary gates.'
+        add-paths: |
+          deploy/overlays/production/kustomization.yaml
+          deploy/releases/production.json

@@ -1,0 +1,5 @@
+bucket       = "YOUR-UNIQUE-ORBIT-TERRAFORM-STATE"
+key          = "orbit/staging/terraform.tfstate"
+region       = "ap-south-1"
+encrypt      = true
+use_lockfile = true

@@ -1,0 +1,109 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: gateway
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  minReadySeconds: 10
+  progressDeadlineSeconds: 900
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+        monitoring-job: orbit
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: gateway
+        image: orbit-gateway:local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - name: CATALOG_URL
+          value: http://catalog:8080
+        - name: ORDERS_URL
+          value: http://orders:8080
+        - name: WORKER_URL
+          value: http://worker:8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        startupProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          failureThreshold: 15
+          periodSeconds: 2
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - python
+              - -c
+              - import time; time.sleep(5)
+  progressDeadlineAbort: true
+  strategy:
+    canary:
+      stableService: gateway
+      canaryService: gateway-canary
+      maxSurge: 1
+      maxUnavailable: 0
+      trafficRouting:
+        alb:
+          ingress: gateway
+          servicePort: 8080
+          rootService: gateway-root
+      steps:
+      - setWeight: 10
+      - pause:
+          duration: 60s
+      - analysis:
+          templates:
+          - templateName: gateway-health
+          args:
+          - name: revision
+            valueFrom:
+              podTemplateHashValue: Latest
+      - setWeight: 50
+      - pause:
+          duration: 60s
+      - analysis:
+          templates:
+          - templateName: gateway-health
+          args:
+          - name: revision
+            valueFrom:
+              podTemplateHashValue: Latest
+      - setWeight: 100

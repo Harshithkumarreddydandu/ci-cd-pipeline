@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: gateway-health
+spec:
+  args:
+  - name: revision
+  metrics:
+  - name: canary-success-rate
+    interval: 30s
+    count: 5
+    failureLimit: 1
+    successCondition: len(result) == 1 && result[0] >= 0.99
+    failureCondition: len(result) != 1 || result[0] < 0.99
+    provider:
+      prometheus:
+        address: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+        query: sum(rate(http_requests_total{service="gateway",revision="{{args.revision}}",route=~"/api/products|/api/orders|/api/orders/:id",status!~"5.."}[2m]))
+          / sum(rate(http_requests_total{service="gateway",revision="{{args.revision}}",route=~"/api/products|/api/orders|/api/orders/:id"}[2m]))
+  - name: canary-has-traffic
+    interval: 30s
+    count: 5
+    failureLimit: 1
+    successCondition: len(result) == 1 && result[0] >= 20
+    failureCondition: len(result) != 1 || result[0] < 20
+    provider:
+      prometheus:
+        address: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+        query: sum(increase(http_requests_total{service="gateway",revision="{{args.revision}}",route=~"/api/products|/api/orders|/api/orders/:id"}[2m]))
+  - name: checkout-success-rate
+    interval: 30s
+    count: 5
+    failureLimit: 1
+    successCondition: len(result) == 1 && result[0] >= 0.99
+    failureCondition: len(result) != 1 || result[0] < 0.99
+    provider:
+      prometheus:
+        address: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+        query: sum(rate(http_requests_total{service="gateway",revision="{{args.revision}}",route="/api/orders",status!~"5.."}[2m]))
+          / sum(rate(http_requests_total{service="gateway",revision="{{args.revision}}",route="/api/orders"}[2m]))
+  - name: checkout-has-traffic
+    interval: 30s
+    count: 5
+    failureLimit: 1
+    successCondition: len(result) == 1 && result[0] >= 10
+    failureCondition: len(result) != 1 || result[0] < 10
+    provider:
+      prometheus:
+        address: http://monitoring-kube-prometheus-prometheus.monitoring:9090
+        query: sum(increase(http_requests_total{service="gateway",revision="{{args.revision}}",route="/api/orders"}[2m]))
