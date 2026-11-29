@@ -28,7 +28,7 @@ jobs:
         python -m scripts.verify_staging --url "$STAGING_BASE_URL"
     - name: Promote the verified digest set
       run: python -m scripts.promote --evidence artifacts/staging-verification.json
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: staging-verification
         path: artifacts/staging-verification.json
