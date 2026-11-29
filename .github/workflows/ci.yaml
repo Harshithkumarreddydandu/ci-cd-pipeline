@@ -202,7 +202,7 @@ jobs:
         python -m scripts.update_images --repository "${REPOSITORY,,}" --digest-directory artifacts
         --manifest deploy/overlays/staging/kustomization.yaml
         --source-commit "$SOURCE_COMMIT" --release-record deploy/releases/staging.json
-    - uses: peter-evans/create-pull-request@v7
+    - uses: peter-evans/create-pull-request@v8
       with:
         branch: gitops/staging
         delete-branch: true
