@@ -4,7 +4,7 @@ Current results were measured locally on Docker Desktop and an isolated kind clu
 
 | Check | Result |
 |---|---|
-| Full PostgreSQL/SQS-protocol test suite | **57 tests passed**, none skipped |
+| Full PostgreSQL/SQS-protocol test suite | **58 tests passed**, none skipped |
 | Application coverage | **90%**, required floor 80% |
 | Messaging and worker module statement coverage | 100% in the measured suite |
 | Order-store statement coverage | 97% |
@@ -38,6 +38,12 @@ Current results were measured locally on Docker Desktop and an isolated kind clu
 ## GitHub readiness follow-up — 2026-11-29
 
 The full suite was rerun after adding a regression test that rejects duplicate service entries without modifying the GitOps manifest: 57 tests passed, none skipped, with 90% application coverage. YAML validation, all three Kustomize overlays and shell syntax checks also passed. Additional CLI regression tests verify that invalid release options and mixed-commit artifacts are rejected before modifying the deployment manifest. A CI-style digest update also produced a matching release record successfully. Provider locks were regenerated for the Terraform registry to match CI; local and CI initialization now use read-only lock files.
+
+## Reliability follow-up — 2026-11-29
+
+The full suite passed with 58 tests, none skipped, and 90% application coverage. A new regression test simulates truncated HTTP responses and a disconnected circuit-breaker recovery probe, then verifies successful recovery. Downstream HTTP protocol failures now follow the normal unavailable-service path.
+
+CI now reports tests independently of the SonarQube quality job and transfers coverage through an artifact. Publication still requires successful tests and quality analysis. Fork PRs may build and scan after tests while the secrets-dependent quality job is skipped; publication remains disabled for every PR. All three GitHub workflows passed actionlint 1.7.7 after this change; YAML parsing, all three Kustomize overlays and shell syntax checks also passed. Actual GitHub-hosted execution remains pending repository setup.
 
 ## Reproduce
 

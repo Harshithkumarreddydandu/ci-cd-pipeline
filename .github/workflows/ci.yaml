@@ -49,8 +49,24 @@ jobs:
         kubectl kustomize deploy/overlays/local > /tmp/local.yaml
         kubectl kustomize deploy/overlays/staging > /tmp/staging.yaml
         kubectl kustomize deploy/overlays/production > /tmp/production.yaml
+    - name: Save test coverage
+      uses: actions/upload-artifact@v4
+      with:
+        name: application-coverage
+        path: coverage.xml
+        if-no-files-found: error
+  quality:
+    needs: test
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with: {fetch-depth: 0}
+    - uses: actions/download-artifact@v4
+      with:
+        name: application-coverage
+        path: .
     - name: SonarQube scan and required quality gate
-      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
@@ -60,14 +76,19 @@ jobs:
           exit 1
         fi
     - uses: SonarSource/sonarqube-scan-action@v6
-      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
       with:
         args: -Dsonar.qualitygate.wait=true
   image:
-    needs: test
+    needs: [test, quality]
+    if: >-
+      always() && !cancelled() && needs.test.result == 'success' &&
+      (needs.quality.result == 'success' ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name != github.repository &&
+        needs.quality.result == 'skipped'))
     runs-on: ubuntu-latest
     permissions:
       contents: read

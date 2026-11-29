@@ -1,5 +1,6 @@
 """Bounded downstream HTTP with a thread-safe, single-probe circuit breaker."""
 import json
+from http.client import HTTPException
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -41,7 +42,7 @@ class Client:
         except HTTPError as error:
             try:
                 body = json.loads(error.read(65536))
-            except (ValueError, OSError):
+            except (ValueError, OSError, HTTPException):
                 body = {'error': 'Dependency request failed'}
             finally:
                 error.close()
@@ -50,7 +51,7 @@ class Client:
                 raise UpstreamResponse(error.code, body)
             self.failure()
             raise Unavailable('Dependency is unavailable') from None
-        except (URLError, TimeoutError, OSError, ValueError):
+        except (URLError, TimeoutError, OSError, ValueError, HTTPException):
             self.failure()
             raise Unavailable('Dependency is unavailable') from None
 
