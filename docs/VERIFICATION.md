@@ -4,7 +4,7 @@ Current results were measured locally on Docker Desktop and an isolated kind clu
 
 | Check | Result |
 |---|---|
-| Full PostgreSQL/SQS-protocol test suite | **58 tests passed**, none skipped |
+| Full PostgreSQL/SQS-protocol test suite | **60 tests passed**, none skipped |
 | Application coverage | **90%**, required floor 80% |
 | Messaging and worker module statement coverage | 100% in the measured suite |
 | Order-store statement coverage | 97% |
@@ -44,6 +44,12 @@ The full suite was rerun after adding a regression test that rejects duplicate s
 The full suite passed with 58 tests, none skipped, and 90% application coverage. A new regression test simulates truncated HTTP responses and a disconnected circuit-breaker recovery probe, then verifies successful recovery. Downstream HTTP protocol failures now follow the normal unavailable-service path.
 
 CI now reports tests independently of the SonarQube quality job and transfers coverage through an artifact. Publication still requires successful tests and quality analysis. Fork PRs may build and scan after tests while the secrets-dependent quality job is skipped; publication remains disabled for every PR. All three GitHub workflows passed actionlint 1.7.7 after this change; YAML parsing, all three Kustomize overlays and shell syntax checks also passed. Actual GitHub-hosted execution remains pending repository setup.
+
+## Release integrity follow-up — 2026-11-29
+
+The full integration suite passed with 60 tests, none skipped, and 90% application coverage. Three focused digest-recorder tests passed afterward, including an additional test of the release JSON and GitHub step output. Digest selection rejects unrelated repositories, missing digests, malformed digests and conflicting matches instead of trusting Docker's first entry. Release records are written through a temporary file.
+
+All workflow jobs now have explicit timeouts (30 minutes, with 90 minutes allowed for infrastructure apply). Image matrix jobs finish independently to preserve all available security reports. Failed tests attempt to export coverage and broker logs into a seven-day diagnostic artifact before broker cleanup. Missing published-image records fail artifact upload. All workflows passed actionlint 1.7.7; repository configuration and GitHub-hosted runtime verification remain outstanding.
 
 ## Reproduce
 

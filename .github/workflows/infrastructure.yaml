@@ -21,6 +21,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
     - uses: actions/checkout@v4
     - uses: hashicorp/setup-terraform@v3
@@ -35,6 +36,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: terraform-plan-${{ inputs.environment }}
     permissions:
       contents: read
@@ -77,6 +79,7 @@ jobs:
     if: inputs.apply && github.ref == 'refs/heads/main'
     needs: plan
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: terraform-${{ inputs.environment }}
     permissions:
       contents: read

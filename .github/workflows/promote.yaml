@@ -9,6 +9,7 @@ concurrency:
 jobs:
   verify-and-propose:
     runs-on: ${{ vars.STAGING_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 30
     environment: staging-verification
     permissions:
       contents: write
